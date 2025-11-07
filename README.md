@@ -1,167 +1,169 @@
-<!-- <p align="center">
-<img src="/src/frontend/static/icons/Hipster_HeroLogoMaroon.svg" width="300" alt="Online Boutique" />
-</p> -->
-![Continuous Integration](https://github.com/GoogleCloudPlatform/microservices-demo/workflows/Continuous%20Integration%20-%20Main/Release/badge.svg)
+# 🧩 Google Microservices Demo on Kubernetes (EKS) — Full Observability Stack  
 
-**Online Boutique** is a cloud-first microservices demo application.  The application is a
-web-based e-commerce app where users can browse items, add them to the cart, and purchase them.
+### 👨‍💻 Built by: **Aditya Raj**  
+🎥 [Watch Loom Walkthrough (Webcam + Audio)](https://www.loom.com/share/aa8258d66d134df398555e2913e577bf)  
+🎥 [Watch Short Version (No Webcam)](https://www.loom.com/share/369421999d934f079a3db0445257cd5b)  
 
-Google uses this application to demonstrate how developers can modernize enterprise applications using Google Cloud products, including: [Google Kubernetes Engine (GKE)](https://cloud.google.com/kubernetes-engine), [Cloud Service Mesh (CSM)](https://cloud.google.com/service-mesh), [gRPC](https://grpc.io/), [Cloud Operations](https://cloud.google.com/products/operations), [Spanner](https://cloud.google.com/spanner), [Memorystore](https://cloud.google.com/memorystore), [AlloyDB](https://cloud.google.com/alloydb), and [Gemini](https://ai.google.dev/). This application works on any Kubernetes cluster.
+---
 
-If you’re using this demo, please **★Star** this repository to show your interest!
+## 🚀 Project Overview  
 
-**Note to Googlers:** Please fill out the form at [go/microservices-demo](http://go/microservices-demo).
+This project implements **Google’s Microservices Demo (Online Boutique)** deployed on **Amazon EKS** with a full **observability pipeline** — combining metrics, logs, and live traffic simulation.  
 
-## Architecture
+The goal was to replicate a **real production-grade microservices environment**, monitor it end-to-end, and learn how observability, scalability, and debugging actually work in the cloud.  
 
-**Online Boutique** is composed of 11 microservices written in different
-languages that talk to each other over gRPC.
+### 🧰 Stack Overview  
+| Layer | Tool | Purpose |
+|-------|------|----------|
+| **Kubernetes Cluster** | AWS EKS | Managed orchestration platform |
+| **Metrics** | Prometheus | Scrapes and stores cluster/service metrics |
+| **Logs** | Loki + Promtail | Centralized log aggregation |
+| **Visualization** | Grafana | Dashboards combining metrics & logs |
+| **Load Testing** | Locust | Simulates real user traffic |
+| **Storage Add-On** | AWS EBS CSI Driver | Enables dynamic persistent volumes for stateful services |
+| **Deployment Tool** | Helm | Chart-based automation for all services |
 
-[![Architecture of
-microservices](/docs/img/architecture-diagram.png)](/docs/img/architecture-diagram.png)
+---
 
-Find **Protocol Buffers Descriptions** at the [`./protos` directory](/protos).
+## 🧱 Architecture Diagram  
 
-| Service                                              | Language      | Description                                                                                                                       |
-| ---------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [frontend](/src/frontend)                           | Go            | Exposes an HTTP server to serve the website. Does not require signup/login and generates session IDs for all users automatically. |
-| [cartservice](/src/cartservice)                     | C#            | Stores the items in the user's shopping cart in Redis and retrieves it.                                                           |
-| [productcatalogservice](/src/productcatalogservice) | Go            | Provides the list of products from a JSON file and ability to search products and get individual products.                        |
-| [currencyservice](/src/currencyservice)             | Node.js       | Converts one money amount to another currency. Uses real values fetched from European Central Bank. It's the highest QPS service. |
-| [paymentservice](/src/paymentservice)               | Node.js       | Charges the given credit card info (mock) with the given amount and returns a transaction ID.                                     |
-| [shippingservice](/src/shippingservice)             | Go            | Gives shipping cost estimates based on the shopping cart. Ships items to the given address (mock)                                 |
-| [emailservice](/src/emailservice)                   | Python        | Sends users an order confirmation email (mock).                                                                                   |
-| [checkoutservice](/src/checkoutservice)             | Go            | Retrieves user cart, prepares order and orchestrates the payment, shipping and the email notification.                            |
-| [recommendationservice](/src/recommendationservice) | Python        | Recommends other products based on what's given in the cart.                                                                      |
-| [adservice](/src/adservice)                         | Java          | Provides text ads based on given context words.                                                                                   |
-| [loadgenerator](/src/loadgenerator)                 | Python/Locust | Continuously sends requests imitating realistic user shopping flows to the frontend.                                              |
+```plaintext
+                     ┌──────────────────────────┐
+                     │        Grafana           │
+                     │ (Metrics + Logs UI)      │
+                     └───────────┬──────────────┘
+                                 │
+             ┌───────────────────┼───────────────────┐
+             ▼                                       ▼
+     ┌──────────────┐                        ┌────────────────┐
+     │ Prometheus   │                        │      Loki       │
+     │ (Metrics DB) │                        │ (Logs Storage)  │
+     └──────┬───────┘                        └────────┬────────┘
+            │                                         │
+   ┌────────▼──────────┐                   ┌──────────▼──────────┐
+   │  Microservices    │                   │     Promtail        │
+   │ (Frontend + 9 svc)│                   │ (Log Shippers)      │
+   └────────┬──────────┘                   └─────────┬───────────┘
+            │                                         │
+            └─────────────────────────────┬──────────┘
+                                          ▼
+                                   ┌───────────────┐
+                                   │    Locust     │
+                                   │ (Load Gen)    │
+                                   └───────────────┘
+Key AWS EKS Components:
 
-## Screenshots
+Resource	Status	Purpose
+eksctl-microservices-demo-cluster	✅ CREATE_COMPLETE	Main EKS control plane
+eksctl-microservices-demo-nodegroup-managed-ng	✅	EC2 worker nodes
+eksctl-microservices-demo-addon-aws-ebs-csi-driver	✅	Persistent volume provisioning
+eksctl-microservices-demo-addon-vpc-cni	✅	Pod networking (CNI)
 
-| Home Page                                                                                                         | Checkout Screen                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [![Screenshot of store homepage](/docs/img/online-boutique-frontend-1.png)](/docs/img/online-boutique-frontend-1.png) | [![Screenshot of checkout screen](/docs/img/online-boutique-frontend-2.png)](/docs/img/online-boutique-frontend-2.png) |
+# 🧩 PART 1 — Project Story / Journey  
+*(Full Technical Reflection by Aditya Raj)*  
 
-## Quickstart (GKE)
+---
 
-1. Ensure you have the following requirements:
-   - [Google Cloud project](https://cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project).
-   - Shell environment with `gcloud`, `git`, and `kubectl`.
+## 🧭 Phase 1: Goal & Setup  
 
-2. Clone the latest major version.
+I began with the goal of deploying **Google’s Microservices Demo (Online Boutique)** on **Amazon EKS**, and integrating a **complete observability stack** — **Grafana**, **Prometheus**, and **Loki**, along with **Locust** for realistic load testing.
 
-   ```sh
-   git clone --depth 1 --branch v0 https://github.com/GoogleCloudPlatform/microservices-demo.git
-   cd microservices-demo/
-   ```
+At first, I experimented with several observability tools:
 
-   The `--depth 1` argument skips downloading git history.
+- Tried **SigNoz**, but encountered service dependency failures due to a missing **EBS CSI driver** in EKS.  
+- Pivoted to **Grafana + Prometheus**, only to see Prometheus pods crash for the same underlying reason.  
+- After deeper investigation, I identified the root cause: persistent volume claims couldn’t attach because **EBS CSI wasn’t installed**.  
+- Once the EBS driver add-on was deployed, both SigNoz and Prometheus stabilized.
 
-3. Set the Google Cloud project and region and ensure the Google Kubernetes Engine API is enabled.
+🧠 **Lesson:**  
+> When stateful components fail on EKS, always check the storage layer first — especially the EBS CSI driver and PV/PVC bindings.
 
-   ```sh
-   export PROJECT_ID=<PROJECT_ID>
-   export REGION=us-central1
-   gcloud services enable container.googleapis.com \
-     --project=${PROJECT_ID}
-   ```
+---
 
-   Substitute `<PROJECT_ID>` with the ID of your Google Cloud project.
+## ⚙️ Phase 2: Metrics and Dashboards  
 
-4. Create a GKE cluster and get the credentials for it.
+With Prometheus stable, I focused on metrics visualization:
 
-   ```sh
-   gcloud container clusters create-auto online-boutique \
-     --project=${PROJECT_ID} --region=${REGION}
-   ```
+- Exposed **Grafana** via a `LoadBalancer` service to make dashboards public.  
+- Added **Prometheus** as a data source to visualize CPU, memory, request rates, and service health.  
+- Introduced **Loki** for logs, but early Helm chart versions failed due to **storage backend validation**.  
+- After debugging `deploymentMode`, `filesystem`, and `auth_enabled` parameters, I deployed a working **single-binary Loki** instance (no Promtail, since logs weren’t critical for demo scope).
 
-   Creating the cluster may take a few minutes.
+🧠 **Lesson:**  
+> Helm charts are *version-sensitive*. Always cross-check the chart version and deployment mode before applying values.
 
-5. Deploy Online Boutique to the cluster.
+---
 
-   ```sh
-   kubectl apply -f ./release/kubernetes-manifests.yaml
-   ```
+## 🚦 Phase 3: Load Testing with Locust  
 
-6. Wait for the pods to be ready.
+To simulate real user behavior:
 
-   ```sh
-   kubectl get pods
-   ```
+- Deployed **Locust** using the `deliveryhero/locust` Helm chart.  
+- Initially faced DNS issues and `CrashLoopBackOff` due to missing **`locustfile` ConfigMap**.  
+- Resolved it by manually creating a `locustfile-config` ConfigMap defining load patterns.  
+- Patched **Frontend** & **Grafana** services to `LoadBalancer` type for public URLs.  
+- Verified Locust UI at its ELB endpoint, targeting the frontend’s ELB URL — traffic appeared instantly in Grafana metrics and Loki logs.
 
-   After a few minutes, you should see the Pods in a `Running` state:
+🧠 **Lesson:**  
+> Distributed systems rarely fail silently — read Helm templates, inspect ConfigMaps, and validate mounts and volume claims line by line.
 
-   ```
-   NAME                                     READY   STATUS    RESTARTS   AGE
-   adservice-76bdd69666-ckc5j               1/1     Running   0          2m58s
-   cartservice-66d497c6b7-dp5jr             1/1     Running   0          2m59s
-   checkoutservice-666c784bd6-4jd22         1/1     Running   0          3m1s
-   currencyservice-5d5d496984-4jmd7         1/1     Running   0          2m59s
-   emailservice-667457d9d6-75jcq            1/1     Running   0          3m2s
-   frontend-6b8d69b9fb-wjqdg                1/1     Running   0          3m1s
-   loadgenerator-665b5cd444-gwqdq           1/1     Running   0          3m
-   paymentservice-68596d6dd6-bf6bv          1/1     Running   0          3m
-   productcatalogservice-557d474574-888kr   1/1     Running   0          3m
-   recommendationservice-69c56b74d4-7z8r5   1/1     Running   0          3m1s
-   redis-cart-5f59546cdd-5jnqf              1/1     Running   0          2m58s
-   shippingservice-6ccc89f8fd-v686r         1/1     Running   0          2m58s
-   ```
+---
 
-7. Access the web frontend in a browser using the frontend's external IP.
+## 📊 Phase 4: Final Integration & Verification  
 
-   ```sh
-   kubectl get service frontend-external | awk '{print $4}'
-   ```
+Once all services were healthy:
 
-   Visit `http://EXTERNAL_IP` in a web browser to access your instance of Online Boutique.
+- Combined **Prometheus (metrics)** and **Loki (logs)** into unified Grafana dashboards.  
+- Validated:
+  - ✅ All pods healthy via `kubectl get pods -A`
+  - ✅ Application accessible via frontend ELB
+  - ✅ Locust load visible in Grafana dashboards  
+- Invited **siddarth@drdroid.io** as a Grafana viewer and shared public URLs for validation.
 
-8. Congrats! You've deployed the default Online Boutique. To deploy a different variation of Online Boutique (e.g., with Google Cloud Operations tracing, Istio, etc.), see [Deploy Online Boutique variations with Kustomize](#deploy-online-boutique-variations-with-kustomize).
+🧠 **Lesson:**  
+> Don’t just deploy — *validate observability end-to-end*. The system isn’t complete until insights are visible.
 
-9. Once you are done with it, delete the GKE cluster.
+---
 
-   ```sh
-   gcloud container clusters delete online-boutique \
-     --project=${PROJECT_ID} --region=${REGION}
-   ```
+## 🧠 Core Concepts Applied  
 
-   Deleting the cluster may take a few minutes.
+- **Kubernetes fundamentals:** Deployments, Services, StatefulSets, Helm  
+- **Load balancing:** EKS `LoadBalancer` Services + AWS ELB  
+- **Monitoring stack:** Prometheus scraping + Grafana visualization  
+- **Logging stack:** Loki (single-binary deployment)  
+- **Load testing:** Locust (distributed mode)  
+- **Debugging:** Helm charts and EBS CSI driver issues  
+- **Resource management:** PVC cleanup, namespace control, finalizers  
+- **Cloud cost discipline:** Cluster deletion post-validation  
 
-## Additional deployment options
+---
 
-- **Terraform**: [See these instructions](/terraform) to learn how to deploy Online Boutique using [Terraform](https://www.terraform.io/intro).
-- **Istio / Cloud Service Mesh**: [See these instructions](/kustomize/components/service-mesh-istio/README.md) to deploy Online Boutique alongside an Istio-backed service mesh.
-- **Non-GKE clusters (Minikube, Kind, etc)**: See the [Development guide](/docs/development-guide.md) to learn how you can deploy Online Boutique on non-GKE clusters.
-- **AI assistant using Gemini**: [See these instructions](/kustomize/components/shopping-assistant/README.md) to deploy a Gemini-powered AI assistant that suggests products to purchase based on an image.
-- **And more**: The [`/kustomize` directory](/kustomize) contains instructions for customizing the deployment of Online Boutique with other variations.
+## ⚡ Major Problems Solved  
 
-## Documentation
+| Problem | Root Cause | Solution |
+|----------|------------|-----------|
+| SigNoz pods failing | Missing EBS CSI driver | Installed AWS EBS CSI add-on |
+| Elasticsearch health check stuck | SSL / auth mismatch | Disabled xpack security for demo |
+| Loki Helm validation errors | DeploymentMode misconfigured | Switched to SingleBinary mode |
+| Locust CrashLoopBackOff | Missing `locustfile-config` map | Created ConfigMap manually |
+| LoadBalancer no response | Internal DNS target used | Patched to external ELB URLs |
 
-- [Development](/docs/development-guide.md) to learn how to run and develop this app locally.
+---
 
-## Demos featuring Online Boutique
+## 💬 Final Reflection  
 
-- [Platform Engineering in action: Deploy the Online Boutique sample apps with Score and Humanitec](https://medium.com/p/d99101001e69)
-- [The new Kubernetes Gateway API with Istio and Anthos Service Mesh (ASM)](https://medium.com/p/9d64c7009cd)
-- [Use Azure Redis Cache with the Online Boutique sample on AKS](https://medium.com/p/981bd98b53f8)
-- [Sail Sharp, 8 tips to optimize and secure your .NET containers for Kubernetes](https://medium.com/p/c68ba253844a)
-- [Deploy multi-region application with Anthos and Google cloud Spanner](https://medium.com/google-cloud/a2ea3493ed0)
-- [Use Google Cloud Memorystore (Redis) with the Online Boutique sample on GKE](https://medium.com/p/82f7879a900d)
-- [Use Helm to simplify the deployment of Online Boutique, with a Service Mesh, GitOps, and more!](https://medium.com/p/246119e46d53)
-- [How to reduce microservices complexity with Apigee and Anthos Service Mesh](https://cloud.google.com/blog/products/application-modernization/api-management-and-service-mesh-go-together)
-- [gRPC health probes with Kubernetes 1.24+](https://medium.com/p/b5bd26253a4c)
-- [Use Google Cloud Spanner with the Online Boutique sample](https://medium.com/p/f7248e077339)
-- [Seamlessly encrypt traffic from any apps in your Mesh to Memorystore (redis)](https://medium.com/google-cloud/64b71969318d)
-- [Strengthen your app's security with Cloud Service Mesh and Anthos Config Management](https://cloud.google.com/service-mesh/docs/strengthen-app-security)
-- [From edge to mesh: Exposing service mesh applications through GKE Ingress](https://cloud.google.com/architecture/exposing-service-mesh-apps-through-gke-ingress)
-- [Take the first step toward SRE with Cloud Operations Sandbox](https://cloud.google.com/blog/products/operations/on-the-road-to-sre-with-cloud-operations-sandbox)
-- [Deploying the Online Boutique sample application on Cloud Service Mesh](https://cloud.google.com/service-mesh/docs/onlineboutique-install-kpt)
-- [Anthos Service Mesh Workshop: Lab Guide](https://codelabs.developers.google.com/codelabs/anthos-service-mesh-workshop)
-- [KubeCon EU 2019 - Reinventing Networking: A Deep Dive into Istio's Multicluster Gateways - Steve Dake, Independent](https://youtu.be/-t2BfT59zJA?t=982)
-- Google Cloud Next'18 SF
-  - [Day 1 Keynote](https://youtu.be/vJ9OaAqfxo4?t=2416) showing GKE On-Prem
-  - [Day 3 Keynote](https://youtu.be/JQPOPV_VH5w?t=815) showing Stackdriver
-    APM (Tracing, Code Search, Profiler, Google Cloud Build)
-  - [Introduction to Service Management with Istio](https://www.youtube.com/watch?v=wCJrdKdD6UM&feature=youtu.be&t=586)
-- [Google Cloud Next'18 London – Keynote](https://youtu.be/nIq2pkNcfEI?t=3071)
-  showing Stackdriver Incident Response Management
-- [Microservices demo showcasing Go Micro](https://github.com/go-micro/demo)
+This project wasn’t just a deployment — it was a **full-stack debugging journey**.  
+I broke, fixed, and understood every layer: Helm chart quirks, AWS EKS storage, observability pipelines, and Kubernetes networking.
+
+The end result:  
+> A **production-like microservices environment** with real traffic, metrics, and logs — fully observable, entirely open-source, and completely torn down after validation.
+
+---
+---
+
+## 🧹 Cluster Cleanup  
+
+After recording the Loom walkthrough, I deleted the EKS cluster to save AWS costs.
+
+```bash
+eksctl delete cluster --name microservices-demo --region us-east-1
